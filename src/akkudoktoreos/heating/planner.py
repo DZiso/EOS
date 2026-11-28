@@ -26,6 +26,10 @@ OFF = 0
 IDLE_HEAT_COST_PER_HOUR = 0.02
 # Cost of each off<->heat switch: an off period must save about three idle hours.
 MODE_SWITCH_COST = 0.03
+# A rising comfort minimum must be reached within this much of the fastest warm-up.
+# Without it, a plan made at 06:58 for a 19 C minimum from 07:00 was always
+# rejected and basic comfort control heated every room to its day fallback.
+WARMUP_TOLERANCE_K = 0.2
 
 
 def in_window(hour: int, start: int, end: int) -> bool:
@@ -83,10 +87,12 @@ def simulate(
     targets: list[list[int]],
     detail: bool = False,
     recovery_ceiling: list[list[float]] | None = None,
+    warmup_floor: list[list[float]] | None = None,
 ) -> dict[str, Any]:
     rooms = settings.rooms
     indices = {r.id: i for i, r in enumerate(rooms)}
     temperatures = [data.temperatures_c[r.id] for r in rooms]
+    start_floor = [comfort_at(settings, r, data.slots[0].at).min_c for r in rooms]
     battery = settings.battery if data.energy_mode == "full" else None
     stored = (
         data.battery_soc * battery.capacity_kwh if battery and data.battery_soc is not None else 0
@@ -154,11 +160,20 @@ def simulate(
                 ceiling = high
                 if recovery_ceiling is not None:
                     ceiling = max(high, recovery_ceiling[step * 3 + substep][i])
+                # A minimum that rises above the one in force now (night to day) may be
+                # reached as fast as maximum heating allows, within WARMUP_TOLERANCE_K.
+                # The floor in force at the start stays hard.
+                floor = low
+                if warmup_floor is not None and low > start_floor[i]:
+                    reachable = warmup_floor[step * 3 + substep][i] - WARMUP_TOLERANCE_K
+                    floor = max(start_floor[i], min(low, reachable))
                 avoidable_violation += (
-                    max(0.0, low - temperatures[i]) + max(0.0, temperatures[i] - ceiling)
+                    max(0.0, floor - temperatures[i]) + max(0.0, temperatures[i] - ceiling)
                 ) * dt
                 violation += actual * dt
-                if temperatures[i] > high + 1e-6 and ceiling > high:
+                if (temperatures[i] > high + 1e-6 and ceiling > high) or (
+                    temperatures[i] < low - 1e-6 and floor < low
+                ):
                     recovering_rooms.add(room.id)
                 preferred = max(0.0, low + settings.comfort_margin_c - temperatures[i]) + max(
                     0.0, temperatures[i] - high + settings.comfort_margin_c
@@ -290,7 +305,11 @@ def plan(settings: HeatingSettings, data: PlanningInput) -> dict[str, Any]:
     # excused by this recovery allowance.
     minimum_targets = [[int(band.min_c) for band in row] for row in bands]
     ceiling = simulate(settings, data, minimum_targets, detail=True)["temperature_trace"]
-    baseline = simulate(settings, data, fallback, recovery_ceiling=ceiling)
+    # Likewise a minimum that rises later (night to day) cannot be met before the
+    # rooms could warm up: compare with the same model at maximum permitted targets.
+    maximum_targets = [[int(band.max_c) for band in row] for row in bands]
+    floor = simulate(settings, data, maximum_targets, detail=True)["temperature_trace"]
+    baseline = simulate(settings, data, fallback, recovery_ceiling=ceiling, warmup_floor=floor)
 
     def score(result: dict[str, Any]) -> tuple[float, float]:
         # Lexicographic priority: price can never purchase a comfort violation.
@@ -300,7 +319,7 @@ def plan(settings: HeatingSettings, data: PlanningInput) -> dict[str, Any]:
         # Deterministic coordinate descent keeps runtime bounded on a Raspberry Pi.
         # This is a local search, with no claim of a globally optimal schedule.
         targets = [row[:] for row in initial]
-        best = simulate(settings, data, targets, recovery_ceiling=ceiling)
+        best = simulate(settings, data, targets, recovery_ceiling=ceiling, warmup_floor=floor)
         for _ in range(2):
             changed = False
             for block in range(count - 1, -1, -1):
@@ -314,7 +333,9 @@ def plan(settings: HeatingSettings, data: PlanningInput) -> dict[str, Any]:
                         if value == original:
                             continue
                         targets[block][i] = value
-                        candidate = simulate(settings, data, targets, recovery_ceiling=ceiling)
+                        candidate = simulate(
+                            settings, data, targets, recovery_ceiling=ceiling, warmup_floor=floor
+                        )
                         if score(candidate) < score(best):
                             chosen, best = value, candidate
                     targets[block][i] = chosen
@@ -343,7 +364,9 @@ def plan(settings: HeatingSettings, data: PlanningInput) -> dict[str, Any]:
         off_targets, off_best = search(seed)
         if score(off_best) < score(best):
             targets = off_targets
-    result = simulate(settings, data, targets, detail=True, recovery_ceiling=ceiling)
+    result = simulate(
+        settings, data, targets, detail=True, recovery_ceiling=ceiling, warmup_floor=floor
+    )
     feasible = result["avoidable_violation"] < 1e-6
     warnings = list(data.warnings)
     if data.energy_mode == "tariff_only":

@@ -330,6 +330,29 @@ def test_night_transition_accepts_passive_cooling_and_margin_is_soft():
     assert any(18 in s['targets_c'].values() for s in plan(cfg,cold_data)['slots'])
 
 
+def test_a_rising_day_minimum_is_a_warm_up_not_a_rejected_plan():
+    """2026-11-26 06:58: rooms at 18.5 C, 19 C required from 07:00, plan rejected."""
+    cfg = config()
+    for room in cfg.rooms:
+        room.night_comfort = ComfortRange(min_c=18,max_c=22,fallback_c=19)
+    at = datetime(2026,11,26,5,58,tzinfo=timezone.utc)  # 06:58 Berlin
+    data = inputs(cfg,at=at,temps={'living':18.5,'office':18.5},outside=-2)
+    output = plan(cfg,data)
+    assert output['feasible'] and output['comfort_status'] == 'recovering'
+    assert output['comfort_violation_degree_hours'] > 0
+    assert sorted(output['recovering_rooms']) == ['living','office']
+    assert all(t >= 19 for s in output['slots'] for t in s['targets_c'].values())
+    assert all(t >= 19 - 1e-6 for t in output['slots'][4]['temperatures_c'].values())
+    # Only warming up is excused: a schedule that leaves the rooms cold is not.
+    blocks = control_blocks(cfg,data)
+    starts = [i for i,b in enumerate(blocks) if i == 0 or b != blocks[i-1]]
+    bands = [[comfort_at(cfg,r,data.slots[i].at) for r in cfg.rooms] for i in starts]
+    floor = simulate(cfg,data,[[int(b.max_c) for b in row] for row in bands],True)['temperature_trace']
+    idle = simulate(cfg,data,[[int(b.min_c) for b in row] for row in bands][:1]+[[18,18]]*(len(starts)-1),
+                    warmup_floor=floor)
+    assert idle['avoidable_violation'] > 0
+
+
 def test_solar_changes_electrical_cost():
     cfg = config()
     grid = simulate(cfg, inputs(cfg, pv=0), [[20, 20]] * 6)

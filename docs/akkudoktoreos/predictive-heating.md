@@ -250,6 +250,13 @@ it may not increase or prolong it. Such an accepted plan has
 full `comfort_violation_degree_hours`. Its
 `avoidable_comfort_violation_degree_hours` must be zero within numerical tolerance.
 This is a modelled recovery, not a guarantee that actual rooms are comfortable.
+
+The same applies the other way at the night-to-day transition: a minimum above
+the one in force when the plan starts may be reached as fast as the same model
+heats at maximum permitted targets, within 0.2 K. A plan made at 06:58 for a
+19°C minimum from 07:00 is therefore a warm-up (`recovering`), not rejected.
+The minimum in force at the start stays hard, so insufficient heating capacity
+is still reported as infeasible.
 The dashboard distinguishes accepted recovery from rejected schedules. Native
 thermostats continue controlling heat; rounded head temperatures do not trigger
 repeated off/on cycling.
