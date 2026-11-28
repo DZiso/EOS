@@ -338,9 +338,12 @@ def commands(
         # A native thermostat keeps an applied target for one block. Replanned every
         # 15 minutes from a moving estimate, targets otherwise flip and a preheat ends
         # before it has warmed the room. A new comfort band or tariff ends the hold.
+        # Only a plan's target is held: on 2026-11-26 a two-minute comfort fallback at
+        # 07:00 set 21-22 C, and the hold kept it for an hour against a plan for 19 C.
         changed_at = max(lease.get("last_change", 0), lease.get("last_mode_change", 0))
         held = (
             slot is not None
+            and lease.get("target_source", "eos") == "eos"
             and not room.room_feedback
             and not band_changed
             and temperature is not None
@@ -470,6 +473,7 @@ def commands(
             lease.update(expected=wanted, pending_until=now.timestamp() + 120)
             if target != signature["temperature"]:
                 lease["last_change"] = now.timestamp()
+                lease["target_source"] = "eos" if slot else "comfort"
             if mode_changed:
                 lease["last_mode_change"] = now.timestamp()
                 lease.pop("planned_off", None)

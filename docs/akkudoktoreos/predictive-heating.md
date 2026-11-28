@@ -175,7 +175,8 @@ no external sensor correction is added. An applied target is kept for one
 `block_minutes`, although the plan is revised every 15 minutes: without that hold
 targets flip between revisions and a preheat ends before it has warmed the room.
 A change of comfort band or tariff, or a lost plan, ends the hold at once; a room
-below its minimum may still be raised. Unchanged targets do not resend commands.
+below its minimum may still be raised. Only a target set from a plan is held: a
+basic comfort target set while no plan was accepted gives way to the next plan. Unchanged targets do not resend commands.
 Manual overrides, command acknowledgement and the ten-minute minimum off time
 still take priority.
 

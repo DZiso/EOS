@@ -214,6 +214,37 @@ def test_native_thermostat_holds_a_target_for_the_block_but_not_across_a_tariff_
                 if c['data']['entity_id'] == room.climate_entity]
 
 
+def test_a_comfort_fallback_target_is_not_held_against_the_next_plan():
+    """2026-11-26 07:00: a brief fallback set 21-22 C and the hold kept it for an hour."""
+    cfg, states, memory = setup_control()
+    cfg.optimization_enabled = cfg.allow_estimated_model_control = True
+    room = cfg.rooms[1]
+    room.temperature_entity = room.climate_entity
+    room.temperature_attribute = 'current_temperature'
+    at = datetime.fromisoformat('2026-11-26T06:00:00+00:00')  # 07:00 Berlin
+    states[room.climate_entity]['last_reported'] = at.isoformat()
+    states[room.climate_entity]['attributes'].update(temperature=19, current_temperature=20)
+    # No accepted plan: basic comfort control applies the day fallback.
+    acknowledge(states, commands(cfg, None, states, at, memory))
+    assert states[room.climate_entity]['attributes']['temperature'] == 21
+    later = at + timedelta(minutes=2)
+    states[room.climate_entity]['last_reported'] = later.isoformat()
+    proposal = {'feasible': True, 'generated_at': later.isoformat(),
+                'slots': [{'at': later.isoformat(), 'targets_c': {'other': 19}}]}
+    calls = [c for c in commands(cfg, proposal, states, later, memory)
+             if c['data']['entity_id'] == room.climate_entity]
+    assert calls == [{'domain': 'climate', 'service': 'set_temperature',
+                      'data': {'entity_id': room.climate_entity, 'temperature': 19}}]
+    # The plan's own target is held for the block again.
+    acknowledge(states, calls)
+    soon = later + timedelta(minutes=10)
+    states[room.climate_entity]['last_reported'] = soon.isoformat()
+    replan = {'feasible': True, 'generated_at': soon.isoformat(),
+              'slots': [{'at': soon.isoformat(), 'targets_c': {'other': 21}}]}
+    assert not [c for c in commands(cfg, replan, states, soon, memory)
+                if c['data']['entity_id'] == room.climate_entity]
+
+
 @pytest.mark.asyncio
 async def test_cached_forecast_without_metadata_gets_a_real_refresh(monkeypatch):
     provider = SimpleNamespace(record_keys=['weather_temp_air'],update_datetime=None)
