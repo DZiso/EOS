@@ -47,6 +47,12 @@ class Room(ComfortRange):
     night_comfort: ComfortRange | None = Field(
         default=None, description="Optional comfort range during the configured quiet hours."
     )
+    quiet_entity: str | None = Field(
+        default=None,
+        pattern=r"^input_boolean\.[a-z0-9_]+$",
+        description="Home Assistant switch for this room's quiet hours: on runs it in Quiet, "
+        "off at full power. Unset or unavailable: its outdoor unit's quiet_hours.",
+    )
 
 
 class Coupling(Model):
@@ -202,6 +208,11 @@ class PlanningInput(Model):
     temperatures_c: dict[str, float]
     battery_soc: float | None = Field(default=None, ge=0, le=1)
     energy_mode: Literal["full", "solar_only", "tariff_only"] = "full"
+    quiet_rooms: list[str] | None = Field(
+        default=None,
+        description="Rooms in Quiet during the quiet hours, as switched in Home Assistant. "
+        "Unset: every room on an outdoor unit with quiet_hours.",
+    )
     slots: list[ForecastSlot] = Field(min_length=24, max_length=144)
     warnings: list[str] = Field(default_factory=list)
 

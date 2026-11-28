@@ -26,6 +26,7 @@ from akkudoktoreos.heating.planner import (
     cop_at,
     plan,
     quiet_at,
+    quiet_rooms,
     simulate,
     tariff_at,
 )
@@ -145,6 +146,39 @@ def test_an_outdoor_unit_can_skip_quiet_hours_but_keeps_night_comfort():
     calls = commands(cfg, None, states(cfg, now), now, {})
     assert calls and all(c["service"] == "set_temperature" for c in calls)
     assert {c["data"]["temperature"] for c in calls} == {19}
+
+
+def test_a_room_switch_turns_quiet_hours_on_or_off_for_one_room():
+    cfg = controlled()
+    cfg.compressors[0].quiet_hours = False
+    cfg.rooms[0].quiet_entity = "input_boolean.living_quiet"
+    now = inputs(cfg).generated_at  # 02:00 Berlin, quiet hours
+    current = states(cfg, now)
+    current["input_boolean.living_quiet"] = {"state": "on"}
+    assert quiet_rooms(cfg, current) == {"living"}
+    calls = commands(cfg, None, current, now, {})
+    presets = {
+        c["data"]["entity_id"]: c["data"]["preset_mode"]
+        for c in calls
+        if c["service"] == "set_preset_mode"
+    }
+    assert presets == {"climate.living": "quiet"}
+    current["input_boolean.living_quiet"] = {"state": "off"}
+    assert quiet_rooms(cfg, current) == set()
+    # An unavailable switch falls back to the outdoor unit's setting.
+    current["input_boolean.living_quiet"] = {"state": "unavailable"}
+    assert quiet_rooms(cfg, current) == set()
+    cfg.compressors[0].quiet_hours = True
+    assert quiet_rooms(cfg, current) == {"living", "office"}
+    # The planner derates the shared outdoor unit while one of its rooms is quiet.
+    data = inputs(cfg, temps={"living": 10, "office": 10})
+    data.quiet_rooms = ["living"]
+    quiet = simulate(cfg, data, [[20, 20]] * 6, True)
+    data.quiet_rooms = []
+    loud = simulate(cfg, data, [[20, 20]] * 6, True)
+    assert (
+        quiet["slots"][0]["temperatures_c"]["office"] < loud["slots"][0]["temperatures_c"]["office"]
+    )
 
 
 def test_cop_has_no_step_at_the_edges_of_the_defrost_range():

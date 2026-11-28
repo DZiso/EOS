@@ -15789,6 +15789,21 @@
             "format": "date-time",
             "title": "Generated At"
           },
+          "quiet_rooms": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Rooms in Quiet during the quiet hours, as switched in Home Assistant. Unset: every room on an outdoor unit with quiet_hours.",
+            "title": "Quiet Rooms"
+          },
           "temperatures_c": {
             "additionalProperties": {
               "type": "number"
@@ -16182,6 +16197,19 @@
               }
             ],
             "description": "Optional comfort range during the configured quiet hours."
+          },
+          "quiet_entity": {
+            "anyOf": [
+              {
+                "pattern": "^input_boolean\\.[a-z0-9_]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Home Assistant switch for this room's quiet hours: on runs it in Quiet, off at full power. Unset or unavailable: its outdoor unit's quiet_hours.",
+            "title": "Quiet Entity"
           }
         },
         "additionalProperties": false,

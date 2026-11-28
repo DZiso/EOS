@@ -190,6 +190,13 @@ An outdoor unit with `"quiet_hours": false` runs its rooms without the Quiet
 preset and plans them at full capacity during the quiet hours, for example a unit
 away from the bedrooms that should use the cheap night tariff at full power. Its
 rooms' night comfort ranges still apply.
+
+A room's `quiet_entity` (an HA input boolean) switches this per room at run time:
+on runs the room in Quiet during the quiet hours, off at full power; unset or
+unavailable falls back to its outdoor unit's `quiet_hours`. The controller reads
+the switch on every tick and the next plan, within 15 minutes, derates the shared
+outdoor unit while any of its rooms is quiet. Resetting the switch, for example
+when the quiet hours end, is left to a Home Assistant automation.
 Both the planner and controller use these limits, including when forecasts or
 temperature reports are missing. The planner splits blocks at the transition;
 an old daytime target hold cannot delay the night limit. Manual overrides retain

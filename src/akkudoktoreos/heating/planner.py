@@ -48,6 +48,20 @@ def quiet_at(settings: HeatingSettings, at: datetime) -> bool:
     )
 
 
+def quiet_rooms(
+    settings: HeatingSettings, states: dict[str, dict[str, Any]] | None = None
+) -> set[str]:
+    """Rooms that run in Quiet during the quiet hours: a room's HA switch, else its unit's."""
+    result = set()
+    for group in settings.compressors:
+        for room in (r for r in settings.rooms if r.id in group.rooms):
+            state = (states or {}).get(room.quiet_entity or "", {}).get("state")
+            quiet = state == "on" if state in ("on", "off") else group.quiet_hours
+            if quiet:
+                result.add(room.id)
+    return result
+
+
 def comfort_at(settings: HeatingSettings, room: Room, at: datetime) -> ComfortRange:
     return room.night_comfort if room.night_comfort and quiet_at(settings, at) else room
 
@@ -109,6 +123,7 @@ def simulate(
     recovering_rooms: set[str] = set()
     records = []
     blocks = control_blocks(settings, data)
+    quiet_set = quiet_rooms(settings) if data.quiet_rooms is None else set(data.quiet_rooms)
     for step, slot in enumerate(data.slots):
         target = targets[blocks[step]]
         quiet = quiet_at(settings, slot.at)
@@ -144,7 +159,9 @@ def simulate(
                 capacity = min(group.max_heat_kw, group.max_electric_kw * cop)
                 if not group.min_outside_c <= slot.outside_c <= group.max_outside_c:
                     capacity = 0
-                if quiet and group.quiet_hours:
+                # ponytail: one quiet room derates its whole outdoor unit; per-room
+                # derating if a shared unit is ever split between quiet and loud rooms.
+                if quiet and quiet_set.intersection(group.rooms):
                     capacity *= group.quiet_capacity_factor
                 delivered = min(requested, capacity)
                 fraction = delivered / requested if requested else 0.0

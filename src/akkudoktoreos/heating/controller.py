@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 from akkudoktoreos.heating.models import HeatingSettings, Room
-from akkudoktoreos.heating.planner import comfort_at, cop_at, quiet_at, tariff_at
+from akkudoktoreos.heating.planner import comfort_at, cop_at, quiet_at, quiet_rooms, tariff_at
 
 # In Heat with a reading above the setpoint the compressor rests while the fan keeps
 # room air on the unit's sensor: after this long, on no more than standby energy,
@@ -276,9 +276,9 @@ def commands(
             )
     calls = []
     quiet_now = quiet_at(settings, now)
-    quiet_rooms = {r for g in settings.compressors if g.quiet_hours for r in g.rooms}
+    quiet_set = quiet_rooms(settings, states)
     for room in settings.rooms:
-        quiet = quiet_now and room.id in quiet_rooms
+        quiet = quiet_now and room.id in quiet_set
         decision = decisions[room.id]
         entity = room.climate_entity
         state = states.get(entity, {})

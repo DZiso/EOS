@@ -24,7 +24,7 @@ from akkudoktoreos.heating.controller import (
     temperature_status,
 )
 from akkudoktoreos.heating.models import ForecastSlot, HeatingSettings, PlanningInput
-from akkudoktoreos.heating.planner import comfort_at, plan, tariff_at
+from akkudoktoreos.heating.planner import comfort_at, plan, quiet_rooms, tariff_at
 
 
 def data_dir() -> Path:
@@ -401,6 +401,7 @@ async def planning_input(
             if solar_powers is not None
             else "tariff_only"
         ),
+        quiet_rooms=sorted(quiet_rooms(config, states)),
         slots=slots,
         warnings=warnings,
     )
@@ -427,6 +428,7 @@ def record_observation(
     entities |= set(config.hvac_energy_entities) | {
         r.energy_entity for r in config.rooms if r.energy_entity
     }
+    entities |= {r.quiet_entity for r in config.rooms if r.quiet_entity}
     if config.house_power_entity:
         entities.add(config.house_power_entity)
     if config.battery:

@@ -171,6 +171,16 @@ async def test_failed_fallback_replan_cannot_use_previous_full_plan_or_retry_eac
 
 
 @pytest.mark.asyncio
+async def test_planning_input_follows_the_room_quiet_switch(tmp_path, monkeypatch):
+    cfg, fake, states = setup(tmp_path, monkeypatch)
+    cfg.rooms[0].quiet_entity = "input_boolean.room_quiet"
+    now = datetime.now(timezone.utc)
+    for state, expected in (("off", []), ("on", ["room"]), ("unavailable", ["room"])):
+        states["input_boolean.room_quiet"] = {"state": state}
+        assert (await runtime.planning_input(cfg, states, now)).quiet_rooms == expected
+
+
+@pytest.mark.asyncio
 async def test_stale_configured_battery_limit_keeps_solar_without_storage(tmp_path, monkeypatch):
     cfg, fake, states = setup(tmp_path, monkeypatch)
     cfg.battery = Battery(soc_entity="sensor.battery", charge_limit_entity="number.charge_limit")
