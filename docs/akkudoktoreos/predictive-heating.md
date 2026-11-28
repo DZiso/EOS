@@ -185,6 +185,11 @@ A room can have a separate `night_comfort`, for example
 `{"min_c": 18, "max_c": 20, "fallback_c": 19}`. This applies during
 `quiet_start_hour`–`quiet_end_hour` in the configured timezone (including daylight
 saving changes). Outside that window the room's usual limits and fallback apply.
+
+An outdoor unit with `"quiet_hours": false` runs its rooms without the Quiet
+preset and plans them at full capacity during the quiet hours, for example a unit
+away from the bedrooms that should use the cheap night tariff at full power. Its
+rooms' night comfort ranges still apply.
 Both the planner and controller use these limits, including when forecasts or
 temperature reports are missing. The planner splits blocks at the transition;
 an old daytime target hold cannot delay the night limit. Manual overrides retain

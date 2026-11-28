@@ -130,6 +130,23 @@ def test_quiet_capacity_reduces_heat_without_exceeding_power_limit():
     )
 
 
+def test_an_outdoor_unit_can_skip_quiet_hours_but_keeps_night_comfort():
+    cfg = controlled()
+    for room in cfg.rooms:
+        room.night_comfort = ComfortRange(min_c=18, max_c=20, fallback_c=19)
+    data = inputs(cfg, temps={"living": 10, "office": 10})  # 02:00 Berlin, quiet hours
+    quiet = simulate(cfg, data, [[20, 20]] * 6, True)
+    cfg.compressors[0].quiet_hours = False
+    loud = simulate(cfg, data, [[20, 20]] * 6, True)
+    assert (
+        quiet["slots"][0]["temperatures_c"]["living"] < loud["slots"][0]["temperatures_c"]["living"]
+    )
+    now = data.generated_at
+    calls = commands(cfg, None, states(cfg, now), now, {})
+    assert calls and all(c["service"] == "set_temperature" for c in calls)
+    assert {c["data"]["temperature"] for c in calls} == {19}
+
+
 def test_cop_has_no_step_at_the_edges_of_the_defrost_range():
     group = Compressor(id="outdoor", rooms=["living"])
     steps = [-150 + i for i in range(390)]

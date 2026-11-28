@@ -144,7 +144,7 @@ def simulate(
                 capacity = min(group.max_heat_kw, group.max_electric_kw * cop)
                 if not group.min_outside_c <= slot.outside_c <= group.max_outside_c:
                     capacity = 0
-                if quiet:
+                if quiet and group.quiet_hours:
                     capacity *= group.quiet_capacity_factor
                 delivered = min(requested, capacity)
                 fraction = delivered / requested if requested else 0.0

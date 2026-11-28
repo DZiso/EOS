@@ -275,8 +275,10 @@ def commands(
                 None,
             )
     calls = []
-    quiet = quiet_at(settings, now)
+    quiet_now = quiet_at(settings, now)
+    quiet_rooms = {r for g in settings.compressors if g.quiet_hours for r in g.rooms}
     for room in settings.rooms:
+        quiet = quiet_now and room.id in quiet_rooms
         decision = decisions[room.id]
         entity = room.climate_entity
         state = states.get(entity, {})

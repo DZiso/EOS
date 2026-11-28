@@ -61,6 +61,11 @@ class Compressor(Model):
     max_heat_kw: float = Field(default=5.6, gt=0, le=30)
     max_electric_kw: float = Field(default=2.5, gt=0, le=15)
     quiet_capacity_factor: float = Field(default=0.65, gt=0, le=1)
+    quiet_hours: bool = Field(
+        default=True,
+        description="Run this outdoor unit's rooms in Quiet, at quiet_capacity_factor, "
+        "during the quiet hours. Night comfort ranges apply either way.",
+    )
     min_electric_kw: float = Field(default=0.25, ge=0, le=5)
     standby_kw: float = Field(default=0.01, ge=0, le=0.2)
     cop_at_7c: float = Field(default=3.5, ge=1, le=7)

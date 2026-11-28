@@ -4389,6 +4389,12 @@
             "title": "Quiet Capacity Factor",
             "default": 0.65
           },
+          "quiet_hours": {
+            "default": true,
+            "description": "Run this outdoor unit's rooms in Quiet, at quiet_capacity_factor, during the quiet hours. Night comfort ranges apply either way.",
+            "title": "Quiet Hours",
+            "type": "boolean"
+          },
           "min_electric_kw": {
             "type": "number",
             "maximum": 5.0,
