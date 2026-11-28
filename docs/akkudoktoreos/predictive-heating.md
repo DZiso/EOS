@@ -58,7 +58,8 @@ heating network work.
 
 - Heat capacity, losses and energy-conserving exchange between connected rooms.
 - Shared outdoor heating/electrical limits, estimated quiet derating, cycling
-  losses, standby input and cold-weather/defrost COP reduction.
+  losses, standby input and cold-weather/defrost COP reduction. The defrost
+  loss (`defrost_factor`) is fullest at 0°C and fades out linearly by ±7°C.
 - Integer targets held for 30 or 60 minutes; 15-minute electricity slots and
   five-minute thermal integration.
 - Passive battery surplus charging and self-consumption discharge, with separate

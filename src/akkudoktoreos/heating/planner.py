@@ -30,6 +30,8 @@ MODE_SWITCH_COST = 0.03
 # Without it, a plan made at 06:58 for a 19 C minimum from 07:00 was always
 # rejected and basic comfort control heated every room to its day fallback.
 WARMUP_TOLERANCE_K = 0.2
+# Outdoor temperatures within this distance of 0 C carry part of the defrost loss.
+DEFROST_HALF_WIDTH_K = 7.0
 
 
 def in_window(hour: int, start: int, end: int) -> bool:
@@ -78,7 +80,10 @@ def tariff_at(settings: HeatingSettings, at: datetime) -> float:
 
 def cop_at(group: Compressor, outside_c: float) -> float:
     cop = max(1.2, min(5.0, group.cop_at_7c + group.cop_slope_per_k * (outside_c - 7)))
-    return cop * group.defrost_factor if -5 <= outside_c <= 5 else cop
+    # The defrost loss is fullest at 0 C and fades out by +-7 C. A step at +-5 C made
+    # -5.1 C look 17 % more efficient than -4.9 C, in the plan and in the model fit.
+    weight = max(0.0, 1 - abs(outside_c) / DEFROST_HALF_WIDTH_K)
+    return cop * (1 - (1 - group.defrost_factor) * weight)
 
 
 def simulate(

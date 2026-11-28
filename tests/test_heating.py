@@ -23,6 +23,7 @@ from akkudoktoreos.heating.models import (
 from akkudoktoreos.heating.planner import (
     comfort_at,
     control_blocks,
+    cop_at,
     plan,
     quiet_at,
     simulate,
@@ -127,6 +128,19 @@ def test_quiet_capacity_reduces_heat_without_exceeding_power_limit():
     assert all(
         s["heating_kwh"] <= 0.25 * cfg.compressors[0].max_electric_kw for s in quiet["slots"]
     )
+
+
+def test_cop_has_no_step_at_the_edges_of_the_defrost_range():
+    group = Compressor(id="outdoor", rooms=["living"])
+    steps = [-150 + i for i in range(390)]
+    cops = [cop_at(group, step / 10) for step in steps]
+    assert max(abs(b - a) for a, b in zip(cops, cops[1:])) < 0.02
+    assert cop_at(group, 7) == group.cop_at_7c
+    assert cop_at(group, 0) == pytest.approx(
+        (group.cop_at_7c - 7 * group.cop_slope_per_k) * group.defrost_factor
+    )
+    # Colder never looks more efficient than the frost-prone range just above it.
+    assert cop_at(group, -5.1) <= cop_at(group, -4.9) + 0.01
 
 
 def test_passive_battery_balance_and_limits():
